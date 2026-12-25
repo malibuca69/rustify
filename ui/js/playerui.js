@@ -282,6 +282,9 @@ const npLyricsBtn = L(IconButton("mic-vocal", t("Şarkı sözleri"), { onClick: 
 const npQueueBtn = L(IconButton("list", t("Kuyruk"), { onClick: () => setPanel(panel === "queue" ? null : "queue") }), "Kuyruk");
 
 const np = h("div", { class: "np" },
+  h("div", { class: "np-ambient", "aria-hidden": "true" },
+    h("div", { class: "ambient-layer is-active", "data-slot": "0" }),
+    h("div", { class: "ambient-layer", "data-slot": "1" })),
   h("div", { class: "close" }, L(IconButton("chevron-down", t("Kapat"), { onClick: () => closeNowPlaying() }), "Kapat")),
   h("div", { class: "np-body" },
     h("div", { class: "stage" },
@@ -334,16 +337,38 @@ export function closeNowPlaying() { npOpen = false; np.classList.remove("open");
 let lastUri = null;
 let ambientFor = null;
 
+// Usa la variante de 300 px (1e02) en portadas de Spotify para decodificar menos píxeles
+// sin compartir la entrada sin CORS de 640 px (CoverSlot) ni la de 64 px (TrackRow).
+function ambientCoverUrl(url) {
+  const m = /^(https:\/\/i\.scdn\.co\/image\/ab67616d0000)b273([0-9a-f]+)$/.exec(url ?? "");
+  return m ? `${m[1]}1e02${m[2]}` : url;
+}
+
+async function decodeCover(url) {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.src = url;
+  await img.decode();
+  return img;
+}
+
 async function updateAmbient(src) {
   if (!prefs.get("ambient") || !src || src === ambientFor) return;
   ambientFor = src;
   try {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.src = src;
-    await img.decode();
+    const sampleUrl = ambientCoverUrl(src);
+    let img;
+    try {
+      img = await decodeCover(sampleUrl);
+    } catch {
+      if (sampleUrl === src) throw new Error("cover decode failed");
+      img = await decodeCover(src);
+    }
+    if (ambientFor !== src || !prefs.get("ambient")) return;
     applyAmbient(paletteFromImage(img));
-  } catch { /* kapak yüklenemezse mevcut renkler kalır */ }
+  } catch {
+    if (ambientFor === src) ambientFor = null;
+  }
 }
 
 function setArtists(el, artists) {
