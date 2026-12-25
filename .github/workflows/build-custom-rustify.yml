@@ -1,1 +1,67 @@
+name: Build Custom Rustify (Windows)
+
+# Workflow independiente para compilar una versión personalizada de Rustify
+# sin modificar release.yml, sin claves de firma y sin publicar Releases.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-custom-rustify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-nsis:
+    name: Build NSIS Installer (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check JavaScript syntax
+        shell: pwsh
+        run: |
+          Get-ChildItem ui/js/*.js | ForEach-Object {
+            node --check $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Build NSIS installer (without updater signing)
+        shell: pwsh
+        run: |
+          $overridePath = Join-Path $env:RUNNER_TEMP "tauri.custom-build.json"
+          '{"bundle":{"createUpdaterArtifacts":false}}' | Set-Content -Path $overridePath -NoNewline -Encoding utf8NoBOM
+          npx --yes "@tauri-apps/cli@2" build --bundles nsis --config "$overridePath"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify NSIS installer exists
+        shell: pwsh
+        run: |
+          $installers = Get-ChildItem -Path "target/release/bundle/nsis/*.exe" -ErrorAction SilentlyContinue
+          if (-not $installers) {
+            Write-Error "No se encontró ningún instalador NSIS (.exe) en target/release/bundle/nsis."
+            exit 1
+          }
+          $installers | Select-Object Name, Length, FullName | Format-Table -AutoSize
+
+      - name: Upload NSIS installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rustify-custom-nsis-windows-x64
+          path: target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 30
 
