@@ -187,15 +187,16 @@ kbd { font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; padding: 1p
 
 /* Now Playing */
 .np { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: var(--sp-8);
-  background:
-    linear-gradient(160deg, rgb(var(--ambient-a) / .50), rgb(var(--ambient-b) / .55)),
-    var(--np-base);
+  background: var(--np-base);
   backdrop-filter: blur(48px) saturate(1.4); -webkit-backdrop-filter: blur(48px) saturate(1.4);
   opacity: 0; visibility: hidden; transform: translateY(16px);
   transition: opacity var(--t-slow) var(--ease-out), transform var(--t-slow) var(--ease-out), visibility 0s linear var(--t-slow); }
 .np.open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
-.np .close { position: absolute; top: var(--sp-4); left: var(--sp-4); }
-.np-body { display: flex; align-items: center; justify-content: center; gap: 64px; width: 100%; max-height: 100%; }
+.np-ambient { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: strict; }
+.np-ambient .ambient-layer.is-back,
+.np-ambient .ambient-layer.is-active { opacity: clamp(0.24, calc(var(--glow) * var(--np-glow-scale)), 0.86); }
+.np .close { position: absolute; top: var(--sp-4); left: var(--sp-4); z-index: 2; }
+.np-body { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 64px; width: 100%; max-height: 100%; }
 .np .stage { width: min(380px, 100%, 46vh); flex: none; display: flex; flex-direction: column; gap: var(--sp-4); }
 /* Kapak: fareyle hafifçe sağa sola / yukarı aşağı eğilir (3B), fare çekilince yumuşakça yerine oturur */
 .np .art { width: 100%; perspective: 900px; }
